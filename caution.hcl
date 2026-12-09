@@ -110,6 +110,15 @@ enclave "fastz-shield-iad" {
       port        = 443
       ip_protocol = "tcp"
     }
+
+    # The hub. Migrations go here instead of to the operator's indexer, so this
+    # is the one additional destination the enclave may reach. Same reasoning as
+    # the backend rule above: a literal /32 and a single port, no DNS.
+    egress {
+      cidr_ipv4   = "100.22.84.100/32"
+      port        = 443
+      ip_protocol = "tcp"
+    }
     # THE PART THAT MAKES THIS DEPLOYABLE AT ALL.
     #
     # `e2e_encryption { enabled = true }` is Caution's in-enclave TLS
@@ -192,6 +201,16 @@ enclave "fastz-shield-iad" {
       # ingress in front of the indexer routes on; with the address there it
       # matches no host rule and answers 404 over a healthy TLS connection.
       ZIS_BACKEND_TLS = "iad.fastz.cash"
+
+      # Divert Orchard-touching transactions to the hub at this literal address,
+      # authenticated as the name below. With ZIS_HUB set the shim stops handing
+      # migrations to the operator's indexer at all.
+      ZIS_HUB     = "100.22.84.100:443"
+      ZIS_HUB_TLS = "hub.zcash.caution.co"
+
+      # With this set, the shim starts only when a hub transport is configured.
+      # Auditors check for it in step 4 of the auditor procedure.
+      ZIS_REQUIRE_DIVERSION = "true"
 
       # ZIS_TLS_DOMAIN is deliberately UNSET, so the shim serves plaintext h2c
       # and its own TLS stack stays dormant. The in-enclave Caddy declared in
